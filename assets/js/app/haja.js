@@ -7,7 +7,7 @@
   function load(cb) {
     if (data) { cb(); return; }
     if (loading) return; loading = true;
-    fetch("haja.json?v=" + encodeURIComponent(new Date().toISOString().slice(0, 10))).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+    fetch("haja.json?round=7&v=" + encodeURIComponent(new Date().toISOString().slice(0, 10))).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
       .then(function (j) { data = j; index(); loading = false; cb(); })
       .catch(function (e) { err = String(e && e.message || e); loading = false; cb(); });
   }
@@ -15,11 +15,12 @@
   function has(map, dong, ho) { var a = map && map[dong]; return !!a && a.indexOf(ho) >= 0; }
   function index() {
     idx = {};
-    var P = data.participants || {}, p4 = (data.pendingByRound || {})["4"], p5 = (data.pendingByRound || {})["5"], p6 = (data.pendingByRound || {})["6"], rc = data.receivedAsOf6 || {};
+    var P = data.participants || {}, p4 = (data.pendingByRound || {})["4"], p5 = (data.pendingByRound || {})["5"], p6 = (data.pendingByRound || {})["6"], p7 = (data.pendingByRound || {})["7"] || p6, rc = data.receivedAsOf7 || data.receivedAsOf6 || {};
     Object.keys(P).forEach(function (dong) {
       P[dong].forEach(function (ho) {
         var st, per;
-        if (has(p6, dong, ho)) { st = "pending"; per = "pending"; }
+        if (has(p7, dong, ho)) { st = "pending"; per = "pending"; }
+        else if (has(p6, dong, ho)) { st = "ok"; per = "r6to7"; }
         else if (has(p5, dong, ho)) { st = "ok"; per = "r5to6"; }
         else if (has(p4, dong, ho)) { st = "ok"; per = "r4to5"; }
         else { st = "ok"; per = "before4"; }
@@ -30,8 +31,8 @@
     try {
       var bad = [];
       Object.keys(P).forEach(function (dong) {
-        P[dong].forEach(function (ho) { var r = has(rc, dong, ho), q = has(p6, dong, ho); if (r === q) bad.push(dong + "-" + ho + (r ? " 수령·미수령 중복" : " 6차 명단 누락")); if (has(p6, dong, ho) && !has(p5, dong, ho)) bad.push(dong + "-" + ho + " 6차 미수령인데 5차 명단에 없음"); if (has(p5, dong, ho) && !has(p4, dong, ho)) bad.push(dong + "-" + ho + " 5차 미수령인데 4차 명단에 없음"); });
-        (rc[dong] || []).concat(p6[dong] || [], p5[dong] || [], p4[dong] || []).forEach(function (ho) { if (!has(P, dong, ho)) bad.push(dong + "-" + ho + " 참여세대 명단에 없음"); });
+        P[dong].forEach(function (ho) { var r = has(rc, dong, ho), q = has(p7, dong, ho); if (r === q) bad.push(dong + "-" + ho + (r ? " 수령·미수령 중복" : " 최신 명단 누락")); if (has(p6, dong, ho) && !has(p5, dong, ho)) bad.push(dong + "-" + ho + " 6차 미수령인데 5차 명단에 없음"); if (has(p5, dong, ho) && !has(p4, dong, ho)) bad.push(dong + "-" + ho + " 5차 미수령인데 4차 명단에 없음"); });
+        (rc[dong] || []).concat(p7[dong] || [], p6[dong] || [], p5[dong] || [], p4[dong] || []).forEach(function (ho) { if (!has(P, dong, ho)) bad.push(dong + "-" + ho + " 참여세대 명단에 없음"); });
       });
       if (bad.length) console.warn("[haja.json 정합성]", bad);
     } catch (e) {}
@@ -43,7 +44,7 @@
     var sub = document.getElementById("hajaSub"); if (!sub) return;
     if (!data) { if (err) sub.textContent = "자료를 불러오지 못했습니다: " + err; else { sub.textContent = "불러오는 중…"; load(render); } return; }
     var t = data.totals || {};
-    sub.textContent = (data.asOf ? data.asOf.replace(/-/g, ".") + " 기준 (6차 공고 명단)" : "") + " · 채권양도세대 " + t.participants + "세대 중 수령 " + t.received + " · 미수령 " + t.pending;
+    sub.textContent = (data.asOf ? data.asOf.replace(/-/g, ".") + " 기준 (" + (data.currentRound || 6) + "차 공고 명단)" : "") + " · 채권양도세대 " + t.participants + "세대 중 수령 " + t.received + " · 미수령 " + t.pending;
     var dongs = Object.keys(data.participants || {}).sort();
     document.getElementById("hajaLookup").innerHTML =
       '<b>우리 집 확인</b> <select id="hajaDong" onchange="Haja.fillHo()">' + dongs.map(function (d) { return '<option value="' + d + '">' + d + '동</option>'; }).join("") + '</select>' +
@@ -81,7 +82,7 @@
     if (!x) {
       box.innerHTML = '<div class="haja-res none"><b class="st">' + esc(dong === "etc" ? "" : dong + "동 ") + (ho ? ho + "호" : "") + ' — 채권양도(소송 참여) 세대 명단에 없습니다.</b><div class="small">하자소송 판결금 배당 대상은 채권양도 370세대(201·204·207·208·209·210·211·213동)입니다. 명단 오류라고 생각되시면 관리사무소에 확인하세요.</div></div>';
     } else if (x.status === "pending") {
-      box.innerHTML = '<div class="haja-res pending"><b class="st">' + dong + '동 ' + ho + '호 — 아직 수령하지 않은 세대입니다</b> <span class="small">(' + esc(data.asOf || "") + ' 기준 6차 공고 미수령 명단)</span>' +
+      box.innerHTML = '<div class="haja-res pending"><b class="st">' + dong + '동 ' + ho + '호 — 아직 수령하지 않은 세대입니다</b> <span class="small">(' + esc(data.asOf || "") + ' 기준 ' + (data.currentRound || 6) + '차 공고 미수령 명단)</span>' +
         '<div style="margin-top:6px">관리사무소에 아래 서류를 제출하면 <b>매월 말일</b> 서류 취합 후 지급됩니다. 지급일 기준 등기부등본상 소유주에게 지급되며, 세입자는 소유주에게 전달해 주세요.</div><ul>' + (data.documents || []).slice(0, 4).map(function (s) { return '<li>' + esc(s) + '</li>'; }).join("") + '</ul></div>';
     } else {
       box.innerHTML = '<div class="haja-res ok"><b class="st">' + dong + '동 ' + ho + '호 — 수령 완료 세대입니다</b>' +
