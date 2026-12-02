@@ -1,6 +1,6 @@
-// ---- ④ 하자판결금 수령 현황 (v54) ----
-// haja.json(저장소 정적 파일)을 읽어 세대별 수령/미수령과 수령 시기(공고 차수 사이 구간)를 보여 준다.
-// 새 차수 공고가 나오면 haja.json의 pendingByRound/receivedAsOf6/rounds/asOf 를 갱신한다(Claude Code 작업).
+// ---- ④ 하자판결금 수령 현황 (v468) ----
+// 목록에는 수령/미수령만, 호별 상세에는 공고 명단 비교에 따른 수령 시기 추정을 보여 준다.
+// 새 차수는 haja.json의 pendingByRound/receivedAsOfN/rounds/currentRound/asOf와 현재 상태 판정을 함께 갱신한다.
 (function () {
   var data = null, loading = false, err = "";
   var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;" })[c]; }); };
@@ -37,9 +37,30 @@
       if (bad.length) console.warn("[haja.json 정합성]", bad);
     } catch (e) {}
   }
-  function periodLabel(per) { var p = (data.periods || {})[per]; return p ? p.label : per; }
-  function periodShort(per) { var p = (data.periods || {})[per]; return p ? (p.short || p.label) : per; } // 칸 안 짧은 표기 (v57)
-  function periodRange(per) { var p = (data.periods || {})[per]; return p ? p.range : ""; }
+  function receiptEstimate(dong, ho) {
+    var pending = data.pendingByRound || {}, notices = data.rounds || [];
+    var unknown = "공고별 미수령 명단만으로는 수령 시기를 추정하기 어렵습니다.";
+    var rounds = Object.keys(pending).map(Number).filter(function (no) {
+      // 빠진 차수·동은 미수령 0세대와 다르다. 실제 배열이 있는 명단만 비교한다.
+      return no > 0 && no <= (data.currentRound || 6) && pending[no] && Array.isArray(pending[no][dong]);
+    }).sort(function (a, b) { return a - b; });
+    var lastPending = null, firstAbsent = null;
+    for (var i = 0; i < rounds.length; i++) {
+      if (has(pending[rounds[i]], dong, ho)) {
+        if (firstAbsent !== null) return unknown; // 제외된 뒤 다시 등장한 이력은 단정하지 않는다.
+        lastPending = rounds[i];
+      } else if (firstAbsent === null) firstAbsent = rounds[i];
+    }
+    if (firstAbsent === null) return unknown;
+    function noticeLabel(no) {
+      var notice = notices.filter(function (r) { return Number(r.no) === no; })[0];
+      return no + "차 공고" + (notice && notice.date ? "(" + notice.date.replace(/-/g, ".") + ")" : "");
+    }
+    if (lastPending === null) {
+      return "확인 가능한 첫 미수령 명단인 " + noticeLabel(firstAbsent) + "부터 명단에 없어, 해당 공고 전에 수령한 것으로 추정됩니다.";
+    }
+    return noticeLabel(lastPending) + "까지 미수령 명단에 있었지만, " + noticeLabel(firstAbsent) + "부터 명단에 없어 두 공고 사이에 수령한 것으로 추정됩니다.";
+  }
   function render() {
     var sub = document.getElementById("hajaSub"); if (!sub) return;
     if (!data) { if (err) sub.textContent = "자료를 불러오지 못했습니다: " + err; else { sub.textContent = "불러오는 중…"; load(render); } return; }
@@ -86,7 +107,8 @@
         '<div style="margin-top:6px">관리사무소에 아래 서류를 제출하면 <b>매월 말일</b> 서류 취합 후 지급됩니다. 지급일 기준 등기부등본상 소유주에게 지급되며, 세입자는 소유주에게 전달해 주세요.</div><ul>' + (data.documents || []).slice(0, 4).map(function (s) { return '<li>' + esc(s) + '</li>'; }).join("") + '</ul></div>';
     } else {
       box.innerHTML = '<div class="haja-res ok"><b class="st">' + dong + '동 ' + ho + '호 — 수령 완료 세대입니다</b>' +
-        '<div class="small" style="color:#666;margin-top:4px">정확한 지급일·금액은 관리사무소에 확인하세요.</div></div>';
+        '<div style="margin-top:8px"><b>수령 시기 추정</b><p style="margin:4px 0">' + esc(receiptEstimate(dong, ho)) + '</p></div>' +
+        '<div class="small" style="color:#666;margin-top:4px">공고별 미수령 명단을 비교한 추정입니다. 정확한 지급일·금액은 관리사무소에 확인하세요.</div></div>';
     }
     box.scrollIntoView({ behavior: "smooth", block: "nearest" });
     if (window.track) track("haja_lookup", { dong: dong, status: x ? x.status : "none" });

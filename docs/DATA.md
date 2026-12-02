@@ -26,8 +26,9 @@
 ## 3. 정적 파일
 - 정적 사본(v83, 연도 샤딩): `data-index.json` = `{generatedAt, years:[{year,file,count,updatedAt}]}`(no-cache로 읽는 목차) + `data-YYYY.json` = `{generatedAt, items:[{id,name,date,updatedAt,json}]}`(`?v=<그 해 최신 updatedAt>` 캐시 키로 읽음 — 안 바뀐 연도는 브라우저 캐시 재사용, 날짜 없는 레코드는 `data-etc.json`). `scripts/build-data.mjs`가 생성, 앱은 localStorage 사본 + 정적 사본으로 즉시 그리고 목록(updatedAt)과 대조해 바뀐 것만 개별로 받는다. 구형 단일 `data.json`은 v83부터 동결(폴백용으로 파일만 유지). 시스템 레코드는 `system-backup.json`으로 매일 백업(v82).
   수동 재발행: `scripts/build-data.mjs` 첫 줄 주석을 바꿔 푸시(워크플로 트리거) 또는 Actions에서 `refresh-data` 실행.
-- `haja.json`: 하자판결금 — `participants{동:[호]}`(370), `pendingByRound{"4","5","6"}`(미수령 명단), `receivedAsOf6`, `rounds`, `documents`, `periods`.
-  새 차수: 미수령 명단을 `pendingByRound["N"]`에 추가하고 `asOf`·`totals`·`rounds`·`periods` 갱신, 앱 `Haja` 로직의 구간 규칙 확장.
+- `haja.json`: 하자판결금 — `participants{동:[호]}`(370), `pendingByRound{"4","5","6","7"}`(미수령 명단), `receivedAsOf6`(과거), `receivedAsOf7`(현재), `currentRound:7`, `rounds`, `documents`, `periods`(과거 설명).
+  새 차수: 미수령 명단을 `pendingByRound["N"]`에 추가하고 `receivedAsOfN`·`currentRound`·`asOf`·`totals`·`rounds` 갱신, 앱 `Haja`의 현재 상태 판정·자료 캐시 키를 함께 갱신한다. 과거 명단은 보존한다.
+  v468 상세 추정은 `periods` 대신 실제 미수령 명단과 `rounds` 공고일을 비교한다. 자료가 없는 차수·동은 제외(빈 배열과 구별), 제외 후 재등장 등 모순이 있으면 추정 불가로 안내한다. 첫 미수령 명단부터 없으면 해당 공고 이전으로만 추정한다. 공고일은 명단 기준일·정확한 지급일과 다르므로 지급 날짜로 확정하지 않는다. 데이터 구조 변경 없음.
 - `elections.json`: 공개 선거·선관위 기록. `단지.동별`에는 공고에 적힌 동별 전체/LH임대/분양 세대수만 둔다. 특정 대상자의 자격·중임 예외요건 점검은 공개 `선거·선관위`에서 분리하여 비밀번호가 필요한 `절차 점검`의 `c_term_limit` 카드에서만 보여 준다. 현재 분포를 이용한 최소 찬성표는 참고값일 뿐이며, 적법성 판단은 반드시 선거 당시 선거인명부와 찬성표를 기준으로 한다.
 
 ## 4. 적재 규칙 (원문 → 레코드)
