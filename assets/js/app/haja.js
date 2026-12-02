@@ -52,21 +52,20 @@
       '<span class="small" style="color:#888">하자소송 참여(채권양도) 세대는 201·204·207·208·209·210·211·213동 370세대입니다. 그 외 동은 배당 대상이 아닙니다.</span>';
     fillHo(); // 첫 동의 참여 호 채우기 (v56)
     // 통계
-    var ok = 0, pend = 0, perCount = { before4: 0, r4to5: 0, r5to6: 0 };
-    Object.keys(idx).forEach(function (k) { var x = idx[k]; if (x.status === "ok") { ok++; perCount[x.period] = (perCount[x.period] || 0) + 1; } else pend++; });
+    var ok = 0, pend = 0;
+    Object.keys(idx).forEach(function (k) { var x = idx[k]; if (x.status === "ok") ok++; else pend++; });
     document.getElementById("hajaStats").innerHTML = '<div class="haja-stats">' +
       '<div class="haja-stat"><b>' + (ok + pend) + '</b><span class="small">참여(채권양도) 세대</span></div>' +
       '<div class="haja-stat ok"><b>' + ok + '</b><span class="small">수령 완료</span></div>' +
       '<div class="haja-stat pending"><b>' + pend + '</b><span class="small">미수령 (' + esc(data.asOf || "") + ' 기준)</span></div>' +
-      '<div class="haja-stat"><b>' + Math.round(ok / Math.max(1, ok + pend) * 100) + '%</b><span class="small">수령률</span></div></div>' +
-      '<div class="small" style="color:#666;margin:-4px 0 10px">수령 시기 추정: ' + ["before4", "r4to5", "r5to6"].map(function (p) { return periodLabel(p) + " " + (perCount[p] || 0) + "세대"; }).join(" · ") + '</div>';
+      '<div class="haja-stat"><b>' + Math.round(ok / Math.max(1, ok + pend) * 100) + '%</b><span class="small">수령률</span></div></div>';
     // 동별 표
-    var html = '<div class="haja-legend"><span class="l-ok">수령 완료 (칸 아래 작은 글씨 = 수령 시기 추정)</span><span class="l-pending">미수령</span><span>— 칸을 누르면 상세</span></div>';
+    var html = '<div class="haja-legend"><span class="l-ok">수령</span><span class="l-pending">미수령</span><span>— 칸을 누르면 상세</span></div>';
     dongs.forEach(function (d) {
       var list = (data.participants[d] || []).slice().sort(function (a, b) { return a - b; });
       var o = list.filter(function (h) { return idx[d + "-" + h].status === "ok"; }).length, pn = list.length - o;
-      html += '<details class="haja-dong"><summary><span>' + d + '동</span><span class="small" style="font-weight:600;color:#666">참여 ' + list.length + ' · 수령 ' + o + ' · 미수령 ' + pn + '</span><span class="haja-bar" title="수령률 ' + Math.round(o / list.length * 100) + '%"><i style="width:' + Math.round(o / list.length * 100) + '%"></i></span></summary>' +
-        '<div class="haja-grid">' + list.map(function (h) { var x = idx[d + "-" + h]; return '<span class="haja-ho ' + x.status + ' p-' + x.period + '" title="' + (x.status === "ok" ? "수령 완료 · " + periodLabel(x.period) : "미수령") + '" onclick="Haja.show(\'' + d + '\',' + h + ')">' + h + '<small>' + (x.status === "ok" ? esc(periodShort(x.period)) : "미수령") + '</small></span>'; }).join("") + '</div></details>';
+      html += '<details class="haja-dong" open><summary><span>' + d + '동</span><span class="small" style="font-weight:600;color:#666">참여 ' + list.length + ' · 수령 ' + o + ' · 미수령 ' + pn + '</span><span class="haja-bar" title="수령률 ' + Math.round(o / list.length * 100) + '%"><i style="width:' + Math.round(o / list.length * 100) + '%"></i></span></summary>' +
+        '<div class="haja-grid">' + list.map(function (h) { var x = idx[d + "-" + h]; return '<span class="haja-ho ' + x.status + '" title="' + (x.status === "ok" ? "수령" : "미수령") + '" onclick="Haja.show(\'' + d + '\',' + h + ')">' + h + '<small>' + (x.status === "ok" ? "수령" : "미수령") + '</small></span>'; }).join("") + '</div></details>';
     });
     document.getElementById("hajaTables").innerHTML = html;
     // 출처·제출 서류
@@ -86,8 +85,7 @@
         '<div style="margin-top:6px">관리사무소에 아래 서류를 제출하면 <b>매월 말일</b> 서류 취합 후 지급됩니다. 지급일 기준 등기부등본상 소유주에게 지급되며, 세입자는 소유주에게 전달해 주세요.</div><ul>' + (data.documents || []).slice(0, 4).map(function (s) { return '<li>' + esc(s) + '</li>'; }).join("") + '</ul></div>';
     } else {
       box.innerHTML = '<div class="haja-res ok"><b class="st">' + dong + '동 ' + ho + '호 — 수령 완료 세대입니다</b>' +
-        '<div style="margin-top:4px">수령 시기(추정): <b>' + esc(periodLabel(x.period)) + '</b> <span class="small">(' + esc(periodRange(x.period)) + ' — ' + esc(((data.periods || {})[x.period] || {}).desc || "") + ')</span></div>' +
-        '<div class="small" style="color:#666;margin-top:4px">공고 차수별 미수령 명단 비교로 추정한 구간입니다. 실제 입금일은 관리사무소에 확인하세요.</div></div>';
+        '<div class="small" style="color:#666;margin-top:4px">정확한 지급일·금액은 관리사무소에 확인하세요.</div></div>';
     }
     box.scrollIntoView({ behavior: "smooth", block: "nearest" });
     if (window.track) track("haja_lookup", { dong: dong, status: x ? x.status : "none" });
